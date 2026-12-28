@@ -238,7 +238,7 @@
 - [x] **默认风险参数**：单笔风险 `1% ~ 2%`、账户级总敞口与组合止损上限、相对 HWM 最大回撤 `20%` 停机熔断（人工复位）+ 单日亏损上限
 - [x] **技术栈与告警**：Python + Docker + 海外 VPS + Telegram Bot
 
-### 落地前待核验 / 待细化项
-- [ ] **外部核验 1**：调用 Binance Futures `exchangeInfo` 确认 `QQQUSDT` 当前是否可交易及历史数据长度
-- [ ] **外部核验 2**：对照当前 Binance Futures 官方文档核实条件单接口路径与参数组合
-- [ ] **配置确认**：最终选定 `MARK_PRICE` 还是 `LAST_PRICE` 作为止损触发源、单日亏损上限阈值（默认建议 `4%~5%`）、熔断后已有持仓默认动作（建议保留止损并停开新仓）
+### 落地前待核验 / 待细化项（Day 1 已核验记录）
+- [x] **外部核验 1**：已通过 Testnet `exchangeInfo` 与官方公告确认 `QQQUSDT` 为 `TRADIFI_PERPETUAL`（`2026-04-06` 上线，历史约 8.5 个月，MVP 暂仅做 BTC/ETH），详见 [day1_verification_report.md](./day1_verification_report.md)（正式网精度待本地/VPS 补跑 `scripts/verify_exchange.py` 复核）
+- [x] **外部核验 2**：已确认自 `2025-12-09` 起 Binance USDⓈ-M 条件单须使用 **`POST /fapi/v1/algoOrder`**（旧端点返回 `-4120`）；Post-Only 使用 `LIMIT + GTX`，详见 [day1_verification_report.md](./day1_verification_report.md)
+- [x] **配置确认**：止损触发源 **`MARK_PRICE`**、单日亏损上限 **`4%`**、熔断后已有持仓默认动作 **`KEEP_SL_AND_HALT`**

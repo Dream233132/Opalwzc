@@ -10,3 +10,4 @@
 - [策略选型与需求草案 v1.5](./docs/strategy_and_requirements.md) — 业务目标、唯一策略规则、风控口径与验收标准
 - [功能实现细化与接口设计说明 v1.0](./docs/implementation_spec.md) — 目录结构、数据模型、模块接口、SQLite 表、外部 API 清单
 - [14 天 MVP 逐日开发任务计划 v1.0](./docs/development_plan.md) — 每日任务、产出物、验收标准与门禁（Gates）
+- [Day 1 核验报告](./docs/day1_verification_report.md) — 交易对 `exchangeInfo` 实测（Testnet）与 Binance Algo Order 条件单规范
