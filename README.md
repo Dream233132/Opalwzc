@@ -1,6 +1,6 @@
 # Opalwzc
 
-币安（Binance）BTC/ETH U本位永续合约中低频自动化交易机器人项目。
+币安（Binance）BTC/ETH/QQQ U本位永续合约中低频自动化交易机器人项目。
 
 ## 文档
 
