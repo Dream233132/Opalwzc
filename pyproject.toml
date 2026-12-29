@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "opalbot"
+version = "0.1.0"
+description = "Binance USD-M Futures medium/low-frequency automated trading bot (MVP)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+yaml = ["PyYAML>=6.0"]
+ws = ["websockets>=12.0"]
+dev = ["pytest>=8.0", "PyYAML>=6.0"]
+
+[project.scripts]
+opalbot = "opalbot.main:cli_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

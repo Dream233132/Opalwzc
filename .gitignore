@@ -1,0 +1,27 @@
+# Secrets
+.env
+.env.local
+.env.live
+
+# Data & runtime state
+data/
+logs/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+dist/
+build/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store

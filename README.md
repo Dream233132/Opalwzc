@@ -1,13 +1,33 @@
 # Opalwzc
 
-币安（Binance）U本位永续合约中低频自动化交易机器人项目（**需求草案与设计阶段**）。
+币安（Binance）USDⓈ-M 永续合约中低频自动化交易机器人（MVP v0.1.0，**纯 Python 标准库核心，兼容 Python 3.12 ~ 3.15**）。
 
-- MVP 标的：`BTCUSDT`、`ETHUSDT`（`QQQUSDT` 待 Day 1 通过 Binance 官方接口核验可交易性与历史数据后再决定是否纳入）
-- 推进路径：官方接口核验 → BTC/ETH 回测与验收 → `PAPER` 模拟运行 → `TESTNET` 联调 → 极小资金实盘评估
+- **MVP 标的**：`BTCUSDT`、`ETHUSDT`（`QQQUSDT` 已确认上线于 `2026-04-06`，为 `TRADIFI_PERPETUAL`，历史仅约 8.5 个月，暂留作二期扩展）
+- **默认模式**：`PAPER`（本地模拟撮合 + SQLite 持久化）；支持切换 `BACKTEST` / `PAPER` / `TESTNET` / `LIVE`（`LIVE` 须 `LIVE_CONFIRM=true` + 独立实盘密钥）
+- **多空切换**：`BOTH` / `LONG_ONLY` / `SHORT_ONLY`（全局默认 + 分标的覆盖）
+- **官方接口对齐**：条件止损单使用 **`POST /fapi/v1/algoOrder`**（2025-12-09 后官方强制规范）；Post-Only Maker 使用 **`LIMIT + GTX`**
+
+## 快速启动
+
+```bash
+# 运行全部单元测试（20/20 零依赖）
+PYTHONPATH=src python -m unittest discover -s tests -v
+
+# 配置与安全检查（默认 PAPER）
+PYTHONPATH=src python -m opalbot.main --config config/config.example.json --once-check
+
+# 复核正式网 exchangeInfo（需可访问 fapi.binance.com 的网络）
+python scripts/verify_exchange.py
+
+# 下载历史数据并运行保守回测
+python scripts/download_klines.py --symbols BTCUSDT ETHUSDT --days 365 --out-dir data
+PYTHONPATH=src python -m opalbot.main --config config/config.example.json --backtest --data-dir data --equity 10000
+```
 
 ## 文档导航
 
-- [策略选型与需求草案 v1.5](./docs/strategy_and_requirements.md) — 业务目标、唯一策略规则、风控口径与验收标准
-- [功能实现细化与接口设计说明 v1.0](./docs/implementation_spec.md) — 目录结构、数据模型、模块接口、SQLite 表、外部 API 清单
-- [14 天 MVP 逐日开发任务计划 v1.0](./docs/development_plan.md) — 每日任务、产出物、验收标准与门禁（Gates）
-- [Day 1 核验报告](./docs/day1_verification_report.md) — 交易对 `exchangeInfo` 实测（Testnet）与 Binance Algo Order 条件单规范
+- [策略选型与需求草案 v1.5](./docs/strategy_and_requirements.md)
+- [功能实现细化与接口设计说明 v1.0](./docs/implementation_spec.md)
+- [14 天 MVP 逐日开发任务计划 v1.0](./docs/development_plan.md)
+- [Day 1 核验报告](./docs/day1_verification_report.md)
+- [部署、测试与运维手册（Runbook）](./docs/deployment_runbook.md)

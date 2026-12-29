@@ -1,0 +1,51 @@
+{
+  "trading_mode": "PAPER",
+  "direction_mode": "BOTH",
+  "db_path": "data/opalbot.db",
+  "log_level": "INFO",
+  "paper_initial_equity": "10.0",
+  "symbols": {
+    "BTCUSDT": {
+      "enabled": true,
+      "direction_override": null,
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "donchian_n": 20,
+      "atr_n": 14,
+      "k_init": 2.0,
+      "k_trail": 3.0
+    },
+    "ETHUSDT": {
+      "enabled": true,
+      "direction_override": null,
+      "ema_fast": 50,
+      "ema_slow": 200,
+      "donchian_n": 20,
+      "atr_n": 14,
+      "k_init": 2.0,
+      "k_trail": 3.0
+    }
+  },
+  "risk": {
+    "risk_per_trade": 0.015,
+    "max_symbol_leverage": 5.0,
+    "max_total_leverage": 5.0,
+    "max_margin_usage_ratio": 0.60,
+    "max_portfolio_open_risk": 0.05,
+    "max_same_direction_positions": 2,
+    "max_drawdown_halt": 0.20,
+    "daily_loss_limit": 0.04,
+    "halt_position_action": "KEEP_SL_AND_HALT"
+  },
+  "execution": {
+    "entry_order_type": "LIMIT_MAKER",
+    "order_timeout_sec": 120,
+    "fallback_to_market": false,
+    "max_slippage_bps": 12,
+    "sl_trigger_source": "MARK_PRICE",
+    "sl_retry_count": 3,
+    "sl_fail_flatten": true,
+    "exit_on_trend_flip": false,
+    "sl_update_min_ticks": 1
+  }
+}
