@@ -5,8 +5,10 @@ services:
     restart: unless-stopped
     env_file:
       - .env
+    ports:
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
       - ./config:/app/config:ro
-    command: ["python", "-m", "opalbot.main", "--config", "config/config.example.json"]
+    command: ["python", "-m", "opalbot.main", "--config", "config/config.example.json", "--web", "--web-host", "0.0.0.0", "--web-port", "8080"]

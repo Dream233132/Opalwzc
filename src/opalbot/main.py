@@ -50,9 +50,9 @@ def run_backtest_cli(config_path: str | None, data_dir: str, equity: str) -> int
             contract_type="PERPETUAL",
             base_asset=sym.replace("USDT", ""),
             quote_asset="USDT",
-            step_size=Decimal("0.0001") if sym == "BTCUSDT" else Decimal("0.001"),
+            step_size=Decimal("0.001"),
             tick_size=Decimal("0.10") if sym == "BTCUSDT" else Decimal("0.01"),
-            min_qty=Decimal("0.0001") if sym == "BTCUSDT" else Decimal("0.001"),
+            min_qty=Decimal("0.001"),
             min_notional=Decimal("50") if sym == "BTCUSDT" else Decimal("20"),
             max_leverage=cfg.risk.max_symbol_leverage,
         )
@@ -67,7 +67,15 @@ def run_backtest_cli(config_path: str | None, data_dir: str, equity: str) -> int
     return 0
 
 
-async def run_service(config_path: str | None, mode_override: str | None, once_check: bool) -> int:
+async def run_service(
+    config_path: str | None,
+    mode_override: str | None,
+    once_check: bool,
+    enable_web: bool = False,
+    web_host: str = "127.0.0.1",
+    web_port: int = 8080,
+    data_dir: str = "data",
+) -> int:
     cfg = load_config(config_path, mode_override=mode_override)
     setup_logging(cfg.log_level)
     store = StateStore(cfg.db_path)
@@ -108,6 +116,20 @@ async def run_service(config_path: str | None, mode_override: str | None, once_c
 
     reconciler = Reconciler(exchange, store, notify=lambda m: (LOG.warning(m), notifier.send(m)))
     await reconciler.reconcile()
+
+    web_server = None
+    if enable_web:
+        from opalbot.web import WebDashboardContext, start_web_server
+
+        web_ctx = WebDashboardContext(
+            cfg,
+            store,
+            data_dir=data_dir,
+            exchange=exchange,
+            loop=asyncio.get_running_loop(),
+        )
+        web_server, _ = start_web_server(web_ctx, host=web_host, port=web_port)
+
     notifier.send(f"Bot started. symbols={cfg.enabled_symbols()}")
     try:
         while True:
@@ -115,6 +137,9 @@ async def run_service(config_path: str | None, mode_override: str | None, once_c
     except asyncio.CancelledError:
         pass
     finally:
+        if web_server is not None:
+            web_server.shutdown()
+            web_server.server_close()
         store.close()
     return 0
 
@@ -127,12 +152,25 @@ def cli_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--backtest", action="store_true", help="Run historical backtest on CSV data")
     parser.add_argument("--data-dir", default="data", help="Directory containing CSV klines/funding")
     parser.add_argument("--equity", default="10000", help="Initial equity for backtest")
+    parser.add_argument("--web", action="store_true", help="Enable built-in Web Console HTTP server")
+    parser.add_argument("--web-host", default="127.0.0.1", help="Bind host for Web Console (default: 127.0.0.1)")
+    parser.add_argument("--web-port", type=int, default=8080, help="Bind port for Web Console (default: 8080)")
     args = parser.parse_args(argv)
 
     try:
         if args.backtest:
             return run_backtest_cli(args.config, args.data_dir, args.equity)
-        return asyncio.run(run_service(args.config, args.mode, args.once_check))
+        return asyncio.run(
+            run_service(
+                args.config,
+                args.mode,
+                args.once_check,
+                enable_web=args.web,
+                web_host=args.web_host,
+                web_port=args.web_port,
+                data_dir=args.data_dir,
+            )
+        )
     except ConfigError as exc:
         print(f"CONFIG ERROR: {exc}", file=sys.stderr)
         return 2

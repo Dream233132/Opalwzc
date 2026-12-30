@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Opalbot 量化交易监控与回测控制台</title>
+  <meta name="description" content="Opalbot Binance USDⓈ-M 永续合约自动化交易监控、HWM 风险熔断控制、保守回测实验室与 ATR 仓位计算控制台。" />
+  <link rel="stylesheet" href="/index.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-group">
+      <div>
+        <h1 class="brand-title">Opalbot Console</h1>
+        <div class="brand-sub">USDⓈ-M 永续趋势突破 · AlgoOrder 风控架构</div>
+      </div>
+      <span id="badge-trading-mode" class="mode-tag paper">PAPER</span>
+      <span id="badge-run-state" class="badge badge-long">RUNNING</span>
+    </div>
+
+    <nav class="nav-tabs" aria-label="主导航">
+      <button id="tab-btn-monitor" class="nav-tab active" data-target="view-monitor" type="button">实盘与模拟监控</button>
+      <button id="tab-btn-backtest" class="nav-tab" data-target="view-backtest" type="button">保守回测实验室</button>
+      <button id="tab-btn-sizer" class="nav-tab" data-target="view-sizer" type="button">ATR 风控定仓器</button>
+    </nav>
+
+    <div class="topbar-actions">
+      <span id="last-sync-label" class="mono text-muted" style="font-size:12px;">同步中...</span>
+      <button id="btn-refresh-now" class="btn" type="button">刷新</button>
+      <button id="btn-toggle-theme" class="btn" type="button">浅色/深色</button>
+    </div>
+  </header>
+
+  <div id="halt-alert-banner" class="halt-banner" role="alert">
+    <div>
+      <strong>HWM 20% 最大回撤熔断已锁定：</strong>
+      <span id="halt-reason-text" class="mono"></span>
+    </div>
+    <span style="font-size:12px;">请先在交易所核对真实持仓，再于右侧风控面板执行 CONFIRM 人工复位</span>
+  </div>
+
+  <main class="workspace">
+    <!-- VIEW 1: LIVE / PAPER MONITOR -->
+    <section id="view-monitor" class="view-panel active" aria-labelledby="tab-btn-monitor">
+      <div class="kpi-grid">
+        <div class="panel kpi-card">
+          <div class="kpi-label">
+            <span>账户总净值 (Equity)</span>
+            <span class="mono text-muted">USDT</span>
+          </div>
+          <div id="kpi-equity" class="kpi-value">--</div>
+          <div id="kpi-avail" class="kpi-meta mono">可用余额: -- | 保证金: --</div>
+        </div>
+
+        <div class="panel kpi-card">
+          <div class="kpi-label">
+            <span>HWM 峰值回撤 (熔断线 <span id="kpi-dd-limit">20%</span>)</span>
+            <span id="kpi-peak" class="mono text-muted">Peak: --</span>
+          </div>
+          <div id="kpi-drawdown" class="kpi-value">0.00%</div>
+          <div class="meter-track">
+            <div id="meter-drawdown" class="meter-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="panel kpi-card">
+          <div class="kpi-label">
+            <span>UTC 当日回撤 (日限 <span id="kpi-daily-limit">4%</span>)</span>
+            <span id="kpi-day-date" class="mono text-muted">--</span>
+          </div>
+          <div id="kpi-daily-loss" class="kpi-value">0.00%</div>
+          <div class="meter-track">
+            <div id="meter-daily-loss" class="meter-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div class="panel kpi-card">
+          <div class="kpi-label">
+            <span>组合在途敞口与止损风险</span>
+            <span id="kpi-direction" class="badge badge-neutral">BOTH</span>
+          </div>
+          <div id="kpi-open-notional" class="kpi-value">0.00</div>
+          <div id="kpi-open-risk" class="kpi-meta mono">在途止损风险: 0.00 USDT</div>
+        </div>
+      </div>
+
+      <div class="desk-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <h2 class="panel-title">K 线与 Donchian(N) 突破通道</h2>
+              <div class="seg-group" id="kline-symbol-group">
+                <button id="btn-sym-btc" class="seg-btn active" data-symbol="BTCUSDT" type="button">BTCUSDT</button>
+                <button id="btn-sym-eth" class="seg-btn" data-symbol="ETHUSDT" type="button">ETHUSDT</button>
+              </div>
+              <div class="seg-group" id="kline-interval-group">
+                <button id="btn-iv-1h" class="seg-btn active" data-interval="1h" type="button">1H</button>
+                <button id="btn-iv-4h" class="seg-btn" data-interval="4h" type="button">4H</button>
+              </div>
+            </div>
+            <span id="kline-source-badge" class="mono text-muted" style="font-size:12px;">--</span>
+          </div>
+          <div class="panel-body">
+            <div id="kline-hover-readout" class="chart-readout">移动鼠标至图表查看 OHLC 与前序 Donchian 上下轨（不含当前 Bar）</div>
+            <div class="chart-wrap">
+              <canvas id="canvas-klines"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <aside class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">风控开关与运行指令</h2>
+          </div>
+          <div class="panel-body">
+            <div class="control-section">
+              <div class="control-label">开仓信号总闸门（不影响已有止损单）</div>
+              <div style="display:flex;gap:8px;">
+                <button id="btn-ctrl-pause" class="btn btn-warn" style="flex:1;" type="button">暂停新开仓 (/pause)</button>
+                <button id="btn-ctrl-resume" class="btn" style="flex:1;" type="button">恢复监控 (/resume)</button>
+              </div>
+            </div>
+
+            <div class="control-section">
+              <div class="control-label">全局多空方向模式 (/dir)</div>
+              <div class="seg-group" id="ctrl-global-dir" style="width:100%;display:flex;">
+                <button id="btn-dir-both" class="seg-btn active" style="flex:1;" data-dir="BOTH" type="button">BOTH</button>
+                <button id="btn-dir-long" class="seg-btn" style="flex:1;" data-dir="LONG_ONLY" type="button">LONG_ONLY</button>
+                <button id="btn-dir-short" class="seg-btn" style="flex:1;" data-dir="SHORT_ONLY" type="button">SHORT_ONLY</button>
+              </div>
+            </div>
+
+            <div class="control-section">
+              <div class="control-label">分标的独立状态与异常锁</div>
+              <div id="symbols-status-list"></div>
+            </div>
+
+            <div class="control-section">
+              <div class="control-label">HWM 熔断人工复位（需输入大写 CONFIRM）</div>
+              <div style="display:flex;gap:8px;">
+                <input id="input-reset-confirm" class="mono" type="text" placeholder="输入 CONFIRM" style="flex:1;padding:6px 10px;border-radius:6px;border:1px solid var(--border-strong);background:var(--bg-elevated);color:var(--text-primary);font-size:12px;" />
+                <button id="btn-ctrl-reset-halt" class="btn btn-danger" type="button">复位熔断</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel-header">
+          <h2 class="panel-title">当前持仓与交易所侧止损保护</h2>
+          <button id="btn-ctrl-flatten-all" class="btn btn-danger" type="button">一键全部平仓 (/flatten)</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>标的</th>
+                <th>方向</th>
+                <th>数量</th>
+                <th>入场均价</th>
+                <th>标记价</th>
+                <th>开仓时间 (UTC)</th>
+                <th>持仓时长</th>
+                <th>Algo 止损价</th>
+                <th>未实现盈亏</th>
+                <th>操作</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-positions">
+              <tr><td colspan="10" class="text-muted">暂无活跃持仓</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">最近订单流水 (SQLite 审计记录)</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>时间 (UTC)</th>
+                <th>标的</th>
+                <th>角色/方向</th>
+                <th>状态</th>
+                <th>成交/委托量</th>
+                <th>成交均价</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-orders">
+              <tr><td colspan="6" class="text-muted">暂无订单记录</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: CONSERVATIVE BACKTEST LAB -->
+    <section id="view-backtest" class="view-panel" aria-labelledby="tab-btn-backtest">
+      <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel-header">
+          <h2 class="panel-title">保守回测参数配置（含双边 VIP0 手续费、滑点、真实资金费率、同 Bar 先止损顺序）</h2>
+          <button id="btn-run-backtest" class="btn btn-primary" type="button">运行保守回测</button>
+        </div>
+        <div class="panel-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="bt-symbol">交易标的</label>
+              <select id="bt-symbol">
+                <option value="ETHUSDT">ETHUSDT</option>
+                <option value="BTCUSDT">BTCUSDT</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bt-days">回测跨度 (天)</label>
+              <select id="bt-days">
+                <option value="180">最近 180 天 (半年)</option>
+                <option value="365" selected>最近 365 天 (1 年)</option>
+                <option value="730">最近 730 天 (2 年)</option>
+                <option value="1095">完整 1095 天 (3 年)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bt-direction">多空方向</label>
+              <select id="bt-direction">
+                <option value="BOTH">BOTH (双向)</option>
+                <option value="LONG_ONLY">LONG_ONLY (仅做多)</option>
+                <option value="SHORT_ONLY">SHORT_ONLY (仅做空)</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="bt-equity">初始本金 (USDT)</label>
+              <input id="bt-equity" type="number" value="10000" min="50" step="100" />
+            </div>
+            <div class="field">
+              <label for="bt-risk">单笔风险比例 (如 0.01 = 1%)</label>
+              <input id="bt-risk" type="number" value="0.010" min="0.002" max="0.05" step="0.001" />
+            </div>
+            <div class="field">
+              <label for="bt-donchian">1H Donchian 周期 N</label>
+              <input id="bt-donchian" type="number" value="24" min="10" max="168" step="2" />
+            </div>
+            <div class="field">
+              <label for="bt-k-init">初始止损 ATR 倍数 (k_init)</label>
+              <input id="bt-k-init" type="number" value="2.0" min="1.0" max="5.0" step="0.2" />
+            </div>
+            <div class="field">
+              <label for="bt-k-trail">移动止损 ATR 倍数 (k_trail)</label>
+              <input id="bt-k-trail" type="number" value="3.0" min="1.2" max="6.0" step="0.2" />
+            </div>
+            <div class="field">
+              <label for="bt-dd-halt">HWM 熔断阈值 (0.99=观察纯策略)</label>
+              <select id="bt-dd-halt">
+                <option value="0.20">20% (实盘风控熔断)</option>
+                <option value="0.99" selected>不中途停机 (观察完整样本)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="bt-kpi-strip">
+        <div class="panel kpi-card">
+          <div class="kpi-label"><span>期末净值 / 总收益率</span></div>
+          <div id="bt-res-return" class="kpi-value">--</div>
+          <div id="bt-res-ann" class="kpi-meta mono">年化: --</div>
+        </div>
+        <div class="panel kpi-card">
+          <div class="kpi-label"><span>夏普比率 / 卡玛比率</span></div>
+          <div id="bt-res-sharpe" class="kpi-value">--</div>
+          <div id="bt-res-calmar" class="kpi-meta mono">Calmar: --</div>
+        </div>
+        <div class="panel kpi-card">
+          <div class="kpi-label"><span>HWM 最大回撤</span></div>
+          <div id="bt-res-dd" class="kpi-value">--</div>
+          <div id="bt-res-halt" class="kpi-meta mono">熔断状态: --</div>
+        </div>
+        <div class="panel kpi-card">
+          <div class="kpi-label"><span>成交笔数 / 胜率 / 盈亏比</span></div>
+          <div id="bt-res-trades" class="kpi-value">--</div>
+          <div id="bt-res-fees" class="kpi-meta mono">手续费: -- | 资金费: --</div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom: 18px;">
+        <div class="panel-header">
+          <h2 class="panel-title">回测净值曲线与水下回撤图</h2>
+          <span id="bt-chart-readout" class="mono text-muted" style="font-size:12px;">点击上方“运行保守回测”生成净值曲线</span>
+        </div>
+        <div class="panel-body">
+          <div class="chart-wrap">
+            <canvas id="canvas-backtest"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">最近 50 笔回测成交明细</h2>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>开仓时间 (UTC)</th>
+                <th>平仓时间 (UTC)</th>
+                <th>持仓时长</th>
+                <th>方向</th>
+                <th>入场价</th>
+                <th>出场价</th>
+                <th>数量</th>
+                <th>毛利</th>
+                <th>手续费</th>
+                <th>资金费</th>
+                <th>净盈亏 (USDT)</th>
+              </tr>
+            </thead>
+            <tbody id="tbody-bt-trades">
+              <tr><td colspan="11" class="text-muted">尚未运行回测</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: ATR POSITION SIZER & MIN_NOTIONAL CHECKER -->
+    <section id="view-sizer" class="view-panel" aria-labelledby="tab-btn-sizer">
+      <div class="desk-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">ATR 风险定仓与币安正式网过滤器校验模拟</h2>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="sz-symbol">交易对规则</label>
+                <select id="sz-symbol">
+                  <option value="BTCUSDT">BTCUSDT (step 0.001 / minNotional 50U)</option>
+                  <option value="ETHUSDT">ETHUSDT (step 0.001 / minNotional 20U)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="sz-equity">账户净值 (USDT)</label>
+                <input id="sz-equity" type="number" value="1000" min="5" step="10" />
+              </div>
+              <div class="field">
+                <label for="sz-risk-pct">单笔风险预算 (%)</label>
+                <input id="sz-risk-pct" type="number" value="1.0" min="0.1" max="5.0" step="0.1" />
+              </div>
+              <div class="field">
+                <label for="sz-price">计划入场价 (USDT)</label>
+                <input id="sz-price" type="number" value="48670" min="1" step="1" />
+              </div>
+              <div class="field">
+                <label for="sz-atr">当前 1H ATR(14)</label>
+                <input id="sz-atr" type="number" value="380" min="0.1" step="1" />
+              </div>
+              <div class="field">
+                <label for="sz-k-init">初始止损倍数 (k_init)</label>
+                <input id="sz-k-init" type="number" value="2.0" min="0.5" max="6.0" step="0.1" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">风控引擎审批结果 (RiskManager 口径)</h2>
+          </div>
+          <div class="panel-body" id="sz-output-box"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

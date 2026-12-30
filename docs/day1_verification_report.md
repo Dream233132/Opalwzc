@@ -77,4 +77,4 @@ python scripts/verify_exchange.py --testnet
 - [x] `QQQUSDT` 可交易性与历史区间已确认（`TRADIFI_PERPETUAL`，2026-04-06 上线，MVP 暂不纳入）
 - [x] Binance 条件单最新官方规范（`POST /fapi/v1/algoOrder` + `GTX`）已确认并记录
 - [x] `sl_trigger_source`（`MARK_PRICE`）与 `daily_loss_limit`（`4%`）已锁定
-- [ ] 在 PyCharm/VPS 上补跑一次正式网 `scripts/verify_exchange.py` 以核实正式网 `minNotional` / `stepSize`（**不阻塞 Day 2 工程骨架与回测开发**）
+- [x] 正式网 `scripts/verify_exchange.py` 已于 `2026-12-29` 实测复核通过（正式网 `Total Symbols=983`；注意正式网 `BTCUSDT` 的 `stepSize=0.001`、`minQty=0.001`、`minNotional=50`，`ETHUSDT` 的 `stepSize=0.001`、`minQty=0.001`、`minNotional=20`，已同步对齐 `main.py` 回测规则）

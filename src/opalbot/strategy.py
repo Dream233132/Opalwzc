@@ -34,6 +34,15 @@ class _SymbolBuffers:
     highest_close: Decimal | None = None
     lowest_close: Decimal | None = None
     last_atr: Decimal | None = None
+    # Incremental O(1) indicator state
+    count_4h: int = 0
+    sum_fast_4h: Decimal = Decimal("0")
+    sum_slow_4h: Decimal = Decimal("0")
+    ema_fast_val: Decimal | None = None
+    ema_slow_val: Decimal | None = None
+    count_1h: int = 0
+    prev_1h_close: Decimal | None = None
+    tr_warmup_sum: Decimal = Decimal("0")
 
 
 class StrategyEngine:
@@ -51,8 +60,8 @@ class StrategyEngine:
         self._bufs: dict[str, _SymbolBuffers] = {}
         for sym, cfg in symbol_configs.items():
             self._bufs[sym] = _SymbolBuffers(
-                bars_4h=deque(maxlen=max(cfg.ema_slow + 200, 400)),
-                bars_1h=deque(maxlen=max(cfg.donchian_n + 200, cfg.atr_n + 200, 400)),
+                bars_4h=deque(maxlen=max(cfg.ema_slow + 20, 250)),
+                bars_1h=deque(maxlen=max(cfg.donchian_n + 10, cfg.atr_n + 10, 64)),
             )
 
     def get_trend(self, symbol: str) -> str:
@@ -74,10 +83,26 @@ class StrategyEngine:
         cfg = self.symbol_configs[bar.symbol]
         buf.bars_4h.append(bar)
         buf.last_4h_close_time = bar.close_time
+        buf.count_4h += 1
 
-        closes = [b.close for b in buf.bars_4h]
-        ema_f = ema(closes, cfg.ema_fast)[-1]
-        ema_s = ema(closes, cfg.ema_slow)[-1]
+        if buf.count_4h <= cfg.ema_fast:
+            buf.sum_fast_4h += bar.close
+            if buf.count_4h == cfg.ema_fast:
+                buf.ema_fast_val = buf.sum_fast_4h / Decimal(cfg.ema_fast)
+        elif buf.ema_fast_val is not None:
+            mult_f = Decimal("2") / Decimal(cfg.ema_fast + 1)
+            buf.ema_fast_val = (bar.close - buf.ema_fast_val) * mult_f + buf.ema_fast_val
+
+        if buf.count_4h <= cfg.ema_slow:
+            buf.sum_slow_4h += bar.close
+            if buf.count_4h == cfg.ema_slow:
+                buf.ema_slow_val = buf.sum_slow_4h / Decimal(cfg.ema_slow)
+        elif buf.ema_slow_val is not None:
+            mult_s = Decimal("2") / Decimal(cfg.ema_slow + 1)
+            buf.ema_slow_val = (bar.close - buf.ema_slow_val) * mult_s + buf.ema_slow_val
+
+        ema_f = buf.ema_fast_val
+        ema_s = buf.ema_slow_val
         if ema_f is None or ema_s is None:
             buf.trend_4h = "NEUTRAL"
         elif ema_f > ema_s and bar.close > ema_f:
@@ -87,6 +112,29 @@ class StrategyEngine:
         else:
             buf.trend_4h = "NEUTRAL"
         return buf.trend_4h
+
+    def _advance_1h_atr(self, buf: _SymbolBuffers, bar: Bar, period: int) -> Decimal | None:
+        buf.count_1h += 1
+        if buf.prev_1h_close is None:
+            buf.prev_1h_close = bar.close
+            buf.last_atr = None
+            return None
+        tr1 = bar.high - bar.low
+        tr2 = abs(bar.high - buf.prev_1h_close)
+        tr3 = abs(bar.low - buf.prev_1h_close)
+        tr = max(tr1, tr2, tr3)
+        buf.prev_1h_close = bar.close
+
+        tr_idx = buf.count_1h - 1
+        if tr_idx < period:
+            buf.tr_warmup_sum += tr
+            buf.last_atr = None
+        elif tr_idx == period:
+            buf.tr_warmup_sum += tr
+            buf.last_atr = buf.tr_warmup_sum / Decimal(period)
+        elif buf.last_atr is not None:
+            buf.last_atr = (buf.last_atr * Decimal(period - 1) + tr) / Decimal(period)
+        return buf.last_atr
 
     def warmup_1h_bar(self, bar: Bar) -> None:
         """Append historical/backfilled 1H bar to update indicators without emitting trade signals."""
@@ -98,13 +146,7 @@ class StrategyEngine:
         buf.bars_1h.append(bar)
         buf.last_1h_close_time = bar.close_time
         cfg = self.symbol_configs[bar.symbol]
-        atr_vals = atr_wilder(
-            [b.high for b in buf.bars_1h],
-            [b.low for b in buf.bars_1h],
-            [b.close for b in buf.bars_1h],
-            cfg.atr_n,
-        )
-        buf.last_atr = atr_vals[-1]
+        self._advance_1h_atr(buf, bar, cfg.atr_n)
 
     def on_1h_bar(
         self,
@@ -139,9 +181,7 @@ class StrategyEngine:
 
         highs = [b.high for b in buf.bars_1h]
         lows = [b.low for b in buf.bars_1h]
-        closes = [b.close for b in buf.bars_1h]
-        atr_val = atr_wilder(highs, lows, closes, cfg.atr_n)[-1]
-        buf.last_atr = atr_val
+        atr_val = self._advance_1h_atr(buf, bar, cfg.atr_n)
 
         if atr_val is None or atr_val <= 0:
             return Signal(

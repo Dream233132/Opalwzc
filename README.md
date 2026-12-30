@@ -22,6 +22,9 @@ python scripts/verify_exchange.py
 # 下载历史数据并运行保守回测
 python scripts/download_klines.py --symbols BTCUSDT ETHUSDT --days 365 --out-dir data
 PYTHONPATH=src python -m opalbot.main --config config/config.example.json --backtest --data-dir data --equity 10000
+
+# 启动内置 Web 监控与回测控制台（零第三方依赖，默认监听 127.0.0.1:8080）
+PYTHONPATH=src python -m opalbot.main --config config/config.example.json --web --web-port 8080
 ```
 
 ## 文档导航
@@ -30,4 +33,5 @@ PYTHONPATH=src python -m opalbot.main --config config/config.example.json --back
 - [功能实现细化与接口设计说明 v1.0](./docs/implementation_spec.md)
 - [14 天 MVP 逐日开发任务计划 v1.0](./docs/development_plan.md)
 - [Day 1 核验报告](./docs/day1_verification_report.md)
+- [Gate 2 历史回测与参数稳健性验收报告](./docs/backtest_report.md)
 - [部署、测试与运维手册（Runbook）](./docs/deployment_runbook.md)

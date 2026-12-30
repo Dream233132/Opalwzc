@@ -354,3 +354,47 @@ class StateStore:
             (ts, str(state.equity), str(state.peak_equity), str(state.drawdown), mode),
         )
         self._conn.commit()
+
+    def list_recent_orders(self, limit: int = 50) -> list[OrderRecord]:
+        rows = self._conn.execute(
+            "SELECT * FROM orders ORDER BY created_at DESC LIMIT ?",
+            (max(1, int(limit)),),
+        ).fetchall()
+        return [
+            OrderRecord(
+                client_order_id=row["client_order_id"],
+                exchange_order_id=row["exchange_order_id"],
+                symbol=row["symbol"],
+                role=OrderRole(row["role"]),
+                side=OrderSide(row["side"]),
+                order_type=row["order_type"],
+                status=OrderStatus(row["status"]),
+                req_qty=_d(row["req_qty"]),
+                filled_qty=_d(row["filled_qty"]),
+                avg_price=_d(row["avg_price"]),
+                stop_price=_d_opt(row["stop_price"]),
+                raw_json=json.loads(row["raw_json"] or "{}"),
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+            )
+            for row in rows
+        ]
+
+    def list_equity_snapshots(self, limit: int = 200) -> list[dict[str, Any]]:
+        rows = self._conn.execute(
+            "SELECT ts, equity, peak_equity, drawdown, mode FROM equity_snapshots ORDER BY ts DESC LIMIT ?",
+            (max(1, int(limit)),),
+        ).fetchall()
+        out = [
+            {
+                "ts": int(r["ts"]),
+                "equity": float(_d(r["equity"])),
+                "peak_equity": float(_d(r["peak_equity"])),
+                "drawdown": float(_d(r["drawdown"])),
+                "mode": str(r["mode"]),
+            }
+            for r in rows
+        ]
+        out.reverse()
+        return out
+
