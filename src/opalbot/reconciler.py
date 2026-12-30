@@ -61,6 +61,7 @@ class Reconciler:
                 ex_pos.lowest_close = loc.lowest_close
                 ex_pos.stop_order_id = loc.stop_order_id
                 ex_pos.stop_price = loc.stop_price
+                ex_pos.entry_time = loc.entry_time or ex_pos.entry_time
 
             if not algo_by_symbol.get(sym):
                 report.unprotected_positions.append(sym)

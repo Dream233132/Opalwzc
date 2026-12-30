@@ -16,8 +16,8 @@ from opalbot.exchange.paper import PaperExchangeClient
 from opalbot.market_data import load_bars_csv, load_funding_csv
 from opalbot.models import SymbolRule, TradingMode
 from opalbot.notifier import TelegramNotifier
-from opalbot.reconciler import Reconciler
 from opalbot.risk import RiskManager
+from opalbot.runner import TradingRunner
 from opalbot.storage import StateStore
 
 LOG = logging.getLogger("opalbot")
@@ -75,6 +75,8 @@ async def run_service(
     web_host: str = "127.0.0.1",
     web_port: int = 8080,
     data_dir: str = "data",
+    poll_interval_sec: float = 15.0,
+    reconcile_interval_sec: float = 300.0,
 ) -> int:
     cfg = load_config(config_path, mode_override=mode_override)
     setup_logging(cfg.log_level)
@@ -114,8 +116,15 @@ async def run_service(
         store.close()
         return 0
 
-    reconciler = Reconciler(exchange, store, notify=lambda m: (LOG.warning(m), notifier.send(m)))
-    await reconciler.reconcile()
+    runner = TradingRunner(
+        cfg=cfg,
+        exchange=exchange,
+        store=store,
+        notifier=notifier,
+        poll_interval_sec=poll_interval_sec,
+        reconcile_interval_sec=reconcile_interval_sec,
+    )
+    await runner.initialize()
 
     web_server = None
     if enable_web:
@@ -130,10 +139,9 @@ async def run_service(
         )
         web_server, _ = start_web_server(web_ctx, host=web_host, port=web_port)
 
-    notifier.send(f"Bot started. symbols={cfg.enabled_symbols()}")
+    notifier.send(f"Bot started. symbols={cfg.enabled_symbols()} poll={poll_interval_sec}s")
     try:
-        while True:
-            await asyncio.sleep(5)
+        await runner.run_forever()
     except asyncio.CancelledError:
         pass
     finally:
@@ -155,6 +163,18 @@ def cli_main(argv: list[str] | None = None) -> int:
     parser.add_argument("--web", action="store_true", help="Enable built-in Web Console HTTP server")
     parser.add_argument("--web-host", default="127.0.0.1", help="Bind host for Web Console (default: 127.0.0.1)")
     parser.add_argument("--web-port", type=int, default=8080, help="Bind port for Web Console (default: 8080)")
+    parser.add_argument(
+        "--poll-interval",
+        type=float,
+        default=15.0,
+        help="Market data & command polling interval in seconds (default: 15)",
+    )
+    parser.add_argument(
+        "--reconcile-interval",
+        type=float,
+        default=300.0,
+        help="Periodic exchange reconciliation interval in seconds (default: 300)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -169,6 +189,8 @@ def cli_main(argv: list[str] | None = None) -> int:
                 web_host=args.web_host,
                 web_port=args.web_port,
                 data_dir=args.data_dir,
+                poll_interval_sec=args.poll_interval,
+                reconcile_interval_sec=args.reconcile_interval,
             )
         )
     except ConfigError as exc:

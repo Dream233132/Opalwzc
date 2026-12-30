@@ -2,7 +2,7 @@ trading_mode: PAPER          # BACKTEST | PAPER | TESTNET | LIVE
 direction_mode: BOTH         # BOTH | LONG_ONLY | SHORT_ONLY
 db_path: data/opalbot.db
 log_level: INFO
-paper_initial_equity: "10.0"
+paper_initial_equity: "2000.0"
 
 symbols:
   BTCUSDT:
