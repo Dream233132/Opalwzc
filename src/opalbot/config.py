@@ -21,17 +21,17 @@ class SymbolConfig:
     symbol: str
     enabled: bool = True
     direction_override: DirectionMode | None = None
-    ema_fast: int = 50
-    ema_slow: int = 200
-    donchian_n: int = 20
+    ema_fast: int = 60
+    ema_slow: int = 240
+    donchian_n: int = 72
     atr_n: int = 14
     k_init: Decimal = Decimal("2.0")
-    k_trail: Decimal = Decimal("3.0")
+    k_trail: Decimal = Decimal("3.6")
 
 
 @dataclass(frozen=True)
 class RiskConfig:
-    risk_per_trade: Decimal = Decimal("0.015")
+    risk_per_trade: Decimal = Decimal("0.005")
     max_symbol_leverage: Decimal = Decimal("5.0")
     max_total_leverage: Decimal = Decimal("5.0")
     max_margin_usage_ratio: Decimal = Decimal("0.60")
@@ -183,17 +183,17 @@ def load_config(
             symbol=sym.upper(),
             enabled=bool(sc.get("enabled", True)),
             direction_override=override,
-            ema_fast=int(sc.get("ema_fast", 50)),
-            ema_slow=int(sc.get("ema_slow", 200)),
-            donchian_n=int(sc.get("donchian_n", 20)),
+            ema_fast=int(sc.get("ema_fast", 60)),
+            ema_slow=int(sc.get("ema_slow", 240)),
+            donchian_n=int(sc.get("donchian_n", 72)),
             atr_n=int(sc.get("atr_n", 14)),
             k_init=Decimal(str(sc.get("k_init", "2.0"))),
-            k_trail=Decimal(str(sc.get("k_trail", "3.0"))),
+            k_trail=Decimal(str(sc.get("k_trail", "3.6"))),
         )
 
     risk_raw = raw.get("risk") or {}
     risk = RiskConfig(
-        risk_per_trade=Decimal(str(risk_raw.get("risk_per_trade", "0.015"))),
+        risk_per_trade=Decimal(str(risk_raw.get("risk_per_trade", "0.005"))),
         max_symbol_leverage=Decimal(str(risk_raw.get("max_symbol_leverage", "5.0"))),
         max_total_leverage=Decimal(str(risk_raw.get("max_total_leverage", "5.0"))),
         max_margin_usage_ratio=Decimal(str(risk_raw.get("max_margin_usage_ratio", "0.60"))),

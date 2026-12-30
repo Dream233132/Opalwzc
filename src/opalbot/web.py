@@ -255,7 +255,7 @@ class WebDashboardContext:
             bars = fetch_recent_klines("https://fapi.binance.com", sym, iv, limit=lim)
 
         scfg = self.cfg.symbols.get(sym)
-        dc_n = scfg.donchian_n if scfg else 20
+        dc_n = scfg.donchian_n if scfg else 72
         highs = [b.high for b in bars]
         lows = [b.low for b in bars]
         items = []
@@ -455,11 +455,12 @@ class WebDashboardContext:
         init_eq = Decimal(str(body.get("initial_equity", "10000")))
         risk_pt = Decimal(str(body.get("risk_per_trade", self.cfg.risk.risk_per_trade)))
         dd_halt = Decimal(str(body.get("max_drawdown_halt", self.cfg.risk.max_drawdown_halt)))
-        dc_n = max(5, min(int(body.get("donchian_n", 20)), 200))
-        ema_f = max(5, min(int(body.get("ema_fast", 50)), 200))
-        ema_s = max(ema_f + 5, min(int(body.get("ema_slow", 200)), 500))
-        k_init = Decimal(str(body.get("k_init", "2.0")))
-        k_trail = Decimal(str(body.get("k_trail", "3.0")))
+        base_sc = self.cfg.symbols.get(sym)
+        dc_n = max(5, min(int(body.get("donchian_n", base_sc.donchian_n if base_sc else 72)), 200))
+        ema_f = max(5, min(int(body.get("ema_fast", base_sc.ema_fast if base_sc else 60)), 200))
+        ema_s = max(ema_f + 5, min(int(body.get("ema_slow", base_sc.ema_slow if base_sc else 240)), 500))
+        k_init = Decimal(str(body.get("k_init", base_sc.k_init if base_sc else "2.0")))
+        k_trail = Decimal(str(body.get("k_trail", base_sc.k_trail if base_sc else "3.6")))
         dmode = DirectionMode(str(body.get("direction_mode", "BOTH")).upper())
 
         sim_cfg = copy.deepcopy(self.cfg)
